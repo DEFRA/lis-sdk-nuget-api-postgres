@@ -182,7 +182,6 @@ registered in dependency injection, or otherwise from the default AWS credential
 ## Prerequisites
 
 - .NET SDK 10 (the projects target `net10.0`)
-- [Cake](https://cakebuild.net/) (`dotnet tool install -g Cake.Tool`), to run the build script locally
 - To try a change in a consuming service: a local clone of [lis-dev](https://github.com/DEFRA/lis-dev), which runs a local NuGet server
 
 ## Setup
@@ -218,32 +217,25 @@ To run a service against a local database, lis-dev's compose stack runs PostgreS
 ## Running tests
 
 ```bash
-dotnet test Database.slnx
+dotnet test --solution Database.slnx
 ```
 
 ## Pipelines
 
-Build, versioning and publishing run in GitHub Actions (`.github/workflows`) using Cake scripts (`*.cake`):
+GitHub Actions use the composite actions under `actions/` in `DEFRA/lis-github-actions`. Every workflow pins these actions to the `v0.11.0` release commit (`5f5557f64c1344efb6ed44e482452f9cfe6bea51`). Update all `uses:` references together when moving to a newer release.
 
-- **Push to a `feature/` or `hotfix/` branch**: build, test, pack and Sonar analysis. This does not publish anything.
-- **Pull request, approval of a pull request, or push to `main`**: build, test, pack and Sonar
-  analysis, then, if the Sonar quality gate passes, tag the commit, publish all three packages to
-  [nuget.org](https://www.nuget.org/profiles/Defra.Lis) and create a GitHub release
+| Workflow | Trigger | Configured behaviour |
+|---|---|---|
+| [Prerelease](https://github.com/DEFRA/lis-sdk-nuget-api-postgres/blob/main/.github/workflows/prerelease.yml) | Push to `feature/**` or `hotfix/**` | Calculate a prerelease version, validate and run Sonar analysis, then tag the commit when validation succeeds and the quality gate passes |
+| [Pull Request Validation](https://github.com/DEFRA/lis-sdk-nuget-api-postgres/blob/main/.github/workflows/pull-request.yml) | Pull request opened, updated or reopened against `main` | Calculate a prospective version, validate and run Sonar analysis; aggregate the job results into a required check |
+| [Release](https://github.com/DEFRA/lis-sdk-nuget-api-postgres/blob/main/.github/workflows/release.yml) | Pull request merged into `main` | Calculate a stable version, validate and run Sonar analysis, then tag the merged commit when validation succeeds and the quality gate passes |
+| [Publish](https://github.com/DEFRA/lis-sdk-nuget-api-postgres/blob/main/.github/workflows/publish.yml) | Push of a tag matching `*.*.*` | Run the central composite NuGet publishing action in a local job |
 
-Versions come from [GitVersion](https://gitversion.net/) (`GitVersion.yml`) and `version.cake`.
-Pull request workflows publish prereleases with the ticket in upper case, such as
-`1.2.0-LREG-123-alpha.4`. NuGet treats versions as case-insensitive, so this is the same version
-as `1.2.0-lreg-123-alpha.4`.
-
-### Running the build locally
-
-```bash
-dotnet cake ./build.cake --target=Default --product_name=Defra.Lis.Database --solution_file_name=Database.slnx --package_version=0.1.0
-```
+NuGet's trusted publishing policy must use repository owner `DEFRA`, repository `lis-sdk-nuget-api-postgres`, workflow filename `publish.yml`, and environment `release`. The `NUGET_USERNAME` secret identifies the policy creator.
 
 ### SonarCloud
 
-Sonar analysis runs in CI through `.github/workflows/sonar.yml` and `sonar.cake`. Turn
+Sonar analysis runs in CI with the project key `DEFRA_lis-sdk-nuget-api-postgres`. Turn
 **Automatic Analysis** off in the SonarCloud project (**Administration** > **Analysis Method**), or
 it conflicts with the CI analysis.
 
@@ -260,7 +252,7 @@ rather than merging `main` in.
 ## Contributing to this project
 
 - Follow the [Defra software development standards](https://github.com/DEFRA/software-development-standards).
-- Code style is enforced by StyleCop (`stylecop.json`) and `dotnet format`, which the build runs.
+- Code style is enforced by StyleCop (`stylecop.json`) during builds.
 - Open a pull request against `main`. CI must pass and the Sonar quality gate must be green before merge.
 
 ## Licence
